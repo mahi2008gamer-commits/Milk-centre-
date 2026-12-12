@@ -1,0 +1,10 @@
+{
+  "name": "Sri Lakshmi Milk Centre",
+  "short_name": "Milk Centre",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1d4ed8",
+  "description": "Milk centre daily entries, ledger and payments",
+  "icons": []
+}
