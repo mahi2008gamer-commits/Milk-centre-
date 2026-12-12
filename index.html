@@ -24,7 +24,22 @@ const seed={name:'Ramanjaneyulu Milk Centre',rates:{Buffalo:70,Cow:62},customers
 {id:'MC-031',name:'S. Anitha',phone:'9123456780',milk:'Cow',qty:1,tag:'Monthly'},
 {id:'MC-044',name:'Venkata Ramana',phone:'9000012345',milk:'Buffalo',qty:1,tag:'Regular'}],entries:[],payments:[]};
 let db=load(),tab='dashboard',selectedCustomer='',qty=1,milk='Buffalo',shift='Morning',paidStatus=true,payMode='Cash',amountPaid='';let filter='All Customers',query='';
-function load(){try{return JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch(e){return structuredClone(seed)}}
+function load(){
+  const fresh=()=>JSON.parse(JSON.stringify(seed));
+  try{
+    let saved=localStorage.getItem(KEY),data=saved?JSON.parse(saved):fresh();
+    if(!data||typeof data!=='object'||Array.isArray(data))data=fresh();
+    data.name='Ramanjaneyulu Milk Centre';
+    data.rates=data.rates&&typeof data.rates==='object'?data.rates:{...seed.rates};
+    if(!Number(data.rates.Buffalo))data.rates.Buffalo=seed.rates.Buffalo;
+    if(!Number(data.rates.Cow))data.rates.Cow=seed.rates.Cow;
+    data.customers=Array.isArray(data.customers)?data.customers:fresh().customers;
+    data.entries=Array.isArray(data.entries)?data.entries:[];
+    data.payments=Array.isArray(data.payments)?data.payments:[];
+    data.customers.forEach(c=>{if(!c.milk)c.milk='Buffalo';if(!Number(c.qty))c.qty=1;if(!c.tag)c.tag='Regular';});
+    return data;
+  }catch(e){console.error('Saved data could not be read; starting with sample data.',e);return fresh()}
+}
 if(db.name==='Sri Lakshmi Milk Centre')db.name='Ramanjaneyulu Milk Centre';
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
 function money(n){return '₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
