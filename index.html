@@ -25,7 +25,7 @@
 <nav class="nav"><div class="navinner" style="grid-template-columns:repeat(6,1fr)">
 <button data-tab="dashboard" onclick="go('dashboard')"><span>⌂</span>Dashboard</button><button data-tab="entry" onclick="go('entry')"><span>ϟ</span>Quick Entry</button><button data-tab="ledger" onclick="go('ledger')"><span>▤</span>Ledger</button><button data-tab="payments" onclick="go('payments')"><span>▣</span>Payments</button><button data-tab="reports" onclick="go('reports')"><span>▥</span>Reports</button><button data-tab="settings" onclick="go('settings')"><span>⚙</span>Settings</button>
 </div></nav></div><div id="modalRoot"></div><div id="toastRoot"></div>
-<script>
+<script src="/features.js"></script><script>
 const KEY='milkcentre-v1';
 const seed={name:'Ramanjaneyulu Milk Centre',rates:{Buffalo:70,Cow:62},customers:[],entries:[],payments:[]};
 let db=load(),tab='dashboard',selectedCustomer='',qty=1,milk='Buffalo',shift='Morning',paidStatus=true,payMode='Cash',amountPaid='';let filter='All Customers',query='';
@@ -57,7 +57,7 @@ function dateKey(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1)
 function stamp(d=new Date()){return d.toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}
 function cust(id){return db.customers.find(c=>c.id===id)}
 function balance(id){let bill=0,paid=0;db.entries.filter(e=>e.customerId===id).forEach(e=>bill+=e.bill);db.payments.filter(p=>p.customerId===id).forEach(p=>paid+=p.amount);return paid-bill}
-function totals(list){return list.reduce((a,e)=>({litres:a.litres+e.qty,bill:a.bill+e.bill,paid:a.paid+e.paid}),{litres:0,bill:0,paid:0})}
+function totals(list){return list.reduce((a,e)=>({litres:a.litres+(Number(e.qty)||0),bill:a.bill+(Number(e.bill)||0),paid:a.paid+(Number(e.paid)||0)}),{litres:0,bill:0,paid:0})}
 function toast(s){let el=document.getElementById('toastRoot');el.innerHTML='<div class="toast">'+s+'</div>';setTimeout(()=>el.innerHTML='',2400)}
 function go(t){tab=t;render()}
 function showSearch(){go('ledger');setTimeout(()=>document.getElementById('ledgerSearch')?.focus(),50)}
@@ -92,4 +92,4 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&
 setInterval(()=>{document.getElementById('clock').textContent=stamp()},15000);
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(err=>console.warn('Offline cache unavailable:',err)));
 render();
-</script><script src="/features.js"></script></body></html>
+</script></body></html>
