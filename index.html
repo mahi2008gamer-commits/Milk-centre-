@@ -155,15 +155,12 @@ const SUPABASE_URL='https://dyyfroxpeirrvzdovnih.supabase.co';
 const SUPABASE_KEY='sb_publishable_u0yCGOcG1tSi14IFmwaYww_jnHxZ2c6';
 const cloudClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{
  auth:{
-  // Keep the Supabase login session across refreshes; this is auth-token storage only.
   persistSession:true,
   autoRefreshToken:true,
-  detectSessionInUrl:true,
-  storage:window.localStorage,
-  storageKey:'sb-dyyfroxpeirrvzdovnih-auth-token'
+  detectSessionInUrl:true
  }
 });
-let cloudUser=null,cloudReady=false,cloudTimer=null,authMode='signin',cloudBusy=false;
+let cloudUser=null,cloudReady=false,cloudTimer=null,authMode='signin',cloudBusy=false,cloudLoadingUserId=null;
 const seed={name:'Ramanjaneyulu Milk Centre',rates:{Buffalo:70,Cow:62},customers:[],entries:[],payments:[]};
 function freshData(){return JSON.parse(JSON.stringify(seed))}
 function normalizeData(input){
@@ -281,7 +278,8 @@ async function submitAuth(event){
  finally{button.disabled=false;}
 }
 async function loadCloudForUser(user){
- if(!user||cloudUser?.id===user.id&&cloudReady)return;
+ if(!user||cloudUser?.id===user.id&&cloudReady||cloudLoadingUserId===user.id)return;
+ cloudLoadingUserId=user.id;
  cloudReady=false;cloudUser=user;
  rememberAccount(user.email,user.id);
  setCloudMessage('Loading your account data from the cloud…');
@@ -304,6 +302,8 @@ async function loadCloudForUser(user){
   console.error('Cloud initialization failed:',error);
   cloudUser=null;cloudReady=false;
   setCloudMessage('Could not load cloud data: '+(error.message||'Please retry.'));
+ }finally{
+  if(cloudLoadingUserId===user.id)cloudLoadingUserId=null;
  }
 }
 async function signOutCloud(){
@@ -436,8 +436,13 @@ initRememberedAccount();
 if(!cloudClient){setCloudMessage('Could not load secure sign-in. Check your internet connection and reload.');}
 else{
  cloudClient.auth.onAuthStateChange((event,session)=>{
-  if(event==='SIGNED_OUT'){cloudUser=null;cloudReady=false;document.getElementById('authGate').style.display='grid';}
-  else if(session&&(event==='INITIAL_SESSION'||event==='SIGNED_IN'))loadCloudForUser(session.user);
+  if(event==='SIGNED_OUT'){
+   cloudUser=null;cloudReady=false;cloudLoadingUserId=null;
+   document.getElementById('authGate').style.display='grid';
+  }else if(event==='INITIAL_SESSION'&&session){
+   // Defer Supabase data requests until after the auth callback releases its internal lock.
+   setTimeout(()=>loadCloudForUser(session.user),0);
+  }
  });
 }
 render();
