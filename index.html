@@ -140,6 +140,7 @@ body{background:#f3f6fb;color:#172033}
   <div style="font-size:30px;margin-bottom:10px">💧</div><h2 style="margin:0 0 6px;color:#0f172a">Ramanjaneyulu Milk Centre</h2>
   <p style="margin:0 0 20px;color:#64748b;font-size:13px;line-height:1.5">Sign in to securely access your milk centre data from your devices.</p>
   <label style="display:block;font-size:12px;font-weight:700;margin:12px 0 6px">Email</label><input id="authEmail" type="email" autocomplete="email" required style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:11px">
+  <label style="display:flex;align-items:center;gap:9px;margin:11px 0 3px;color:#475569;font-size:12px;font-weight:600;cursor:pointer"><input id="rememberEmail" type="checkbox" checked style="width:16px;height:16px;accent-color:#2563eb"> Remember email on this device</label><p id="savedAccountInfo" style="display:none;margin:5px 0 10px;color:#64748b;font-size:10px;line-height:1.5"></p>
   <label style="display:block;font-size:12px;font-weight:700;margin:12px 0 6px">Password</label><input id="authPassword" type="password" autocomplete="current-password" minlength="8" required style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:11px">
   <button id="authSubmit" class="btn" type="submit" style="width:100%;margin-top:17px">Sign in</button>
   <div style="display:flex;align-items:center;gap:10px;margin:17px 0;color:#94a3b8;font-size:11px"><span style="height:1px;background:#e2e8f0;flex:1"></span>OR CONTINUE WITH<span style="height:1px;background:#e2e8f0;flex:1"></span></div>
@@ -191,6 +192,32 @@ function setCloudMessage(message){
  const el=document.getElementById('authMessage');
  if(el){el.textContent=message;el.style.color=/incorrect|failed|could not|error|verify|already has/i.test(message)?'#dc2626':'#64748b';}
 }
+const REMEMBER_EMAIL_KEY='dairyflow_remembered_email';
+const REMEMBER_USER_ID_KEY='dairyflow_remembered_user_id';
+function initRememberedAccount(){
+ const emailInput=document.getElementById('authEmail'),check=document.getElementById('rememberEmail');
+ let savedEmail='',savedId='';
+ try{savedEmail=localStorage.getItem(REMEMBER_EMAIL_KEY)||'';savedId=localStorage.getItem(REMEMBER_USER_ID_KEY)||'';}catch(_){}
+ if(savedEmail){emailInput.value=savedEmail;check.checked=true;}
+ const info=document.getElementById('savedAccountInfo');
+ if(savedEmail&&info){info.style.display='block';info.textContent='Saved account: '+savedEmail+(savedId?' • Account ID: '+savedId:'');}
+ check.addEventListener('change',()=>{
+  if(!check.checked){try{localStorage.removeItem(REMEMBER_EMAIL_KEY);localStorage.removeItem(REMEMBER_USER_ID_KEY);}catch(_){}}
+ });
+}
+function rememberAccount(email,userId){
+ const check=document.getElementById('rememberEmail');
+ try{
+  if(check?.checked){
+   localStorage.setItem(REMEMBER_EMAIL_KEY,email||'');
+   if(userId)localStorage.setItem(REMEMBER_USER_ID_KEY,userId);
+   const info=document.getElementById('savedAccountInfo');
+   if(info){info.style.display='block';info.textContent='Saved account: '+(email||'')+(userId?' • Account ID: '+userId:'');}
+  }else{
+   localStorage.removeItem(REMEMBER_EMAIL_KEY);localStorage.removeItem(REMEMBER_USER_ID_KEY);
+  }
+ }catch(error){console.warn('Could not save remembered account details:',error);}
+}
 function toggleAuthMode(){
  authMode=authMode==='signin'?'signup':'signin';
  document.getElementById('authSubmit').textContent=authMode==='signin'?'Sign in':'Create account';
@@ -223,7 +250,7 @@ async function submitAuth(event){
   const result=authMode==='signin'?await cloudClient.auth.signInWithPassword({email,password}):await cloudClient.auth.signUp({email,password});
   if(result.error)throw result.error;
   if(authMode==='signup'&&!result.data.session)setCloudMessage('Account created. Check your email for the confirmation link, then sign in here.');
-  else if(result.data.session)await loadCloudForUser(result.data.session.user);
+  else if(result.data.session){rememberAccount(result.data.session.user.email,result.data.session.user.id);await loadCloudForUser(result.data.session.user);}
  }catch(error){
   const raw=String(error?.message||'');
   const lower=raw.toLowerCase();
@@ -246,6 +273,7 @@ async function submitAuth(event){
 async function loadCloudForUser(user){
  if(!user||cloudUser?.id===user.id&&cloudReady)return;
  cloudReady=false;cloudUser=user;
+ rememberAccount(user.email,user.id);
  setCloudMessage('Loading your account data from the cloud…');
  try{
   const {data,error}=await cloudClient.from('milk_centre_data').select('data').eq('user_id',user.id).maybeSingle();
@@ -386,6 +414,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
   else queue();
 })();
 
+initRememberedAccount();
 if(!cloudClient){setCloudMessage('Could not load secure sign-in. Check your internet connection and reload.');}
 else{
  cloudClient.auth.onAuthStateChange((event,session)=>{
