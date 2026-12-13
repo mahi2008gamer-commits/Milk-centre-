@@ -89,7 +89,7 @@ body{background:#f3f6fb;color:#172033}
  transform:scale(.97);
 }
 .main .choice.active,.main .df-choice.active,.main .df-chip.active,.nav button.active{
- animation:selectedPop .24s ease-out;
+ animation:none!important;
 }
 .main .btn:not(:disabled):hover{box-shadow:0 5px 14px rgba(21,87,192,.12)}
 .main .customer{transition:box-shadow .2s ease,border-color .2s ease}
@@ -113,6 +113,19 @@ body{background:#f3f6fb;color:#172033}
 #view .scroll-reveal.is-visible{opacity:1;transform:translate3d(0,0,0);will-change:auto}
 @media(prefers-reduced-motion:reduce){
   #view .scroll-reveal,#view .scroll-reveal.is-visible{opacity:1;transform:none;transition:none;will-change:auto}
+}
+
+/* Repeated scroll reveal + click-only feedback (never animate just because selected) */
+#view .scroll-reveal{transition:opacity .52s cubic-bezier(.22,1,.36,1),transform .52s cubic-bezier(.22,1,.36,1);transition-delay:0ms}
+#view .scroll-reveal:not(.is-visible){opacity:0;transform:translate3d(0,16px,0)}
+#view .scroll-reveal.is-visible{opacity:1;transform:translate3d(0,0,0)}
+.main .choice:active,.main .df-choice:active,.main .df-chip:active,.main .df-option:active,.main .df-customer:active,.nav button:active,.df-drawer button:active{
+  transform:scale(.965);
+  transition-duration:.12s;
+}
+.main .choice.active,.main .df-choice.active,.main .df-chip.active,.nav button.active{animation:none!important}
+@media(prefers-reduced-motion:reduce){
+  #view .scroll-reveal,#view .scroll-reveal.is-visible{opacity:1;transform:none;transition:none}
 }
 </style></head>
 <body><div class="app">
@@ -222,46 +235,41 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&
 setInterval(()=>{document.getElementById('clock').textContent=stamp()},15000);
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(err=>console.warn('Offline cache unavailable:',err)));
 
-/* Observe content blocks as they scroll into view; newly rendered screens are handled too. */
+/* Re-trigger reveal whenever an element leaves and re-enters the viewport. */
 (function(){
   const revealSelector = '#view > .pagehead, #view > .grid > .kpi, #view > .section, #view > .panel, #view > .customer, #view > .summarystrip, #view > .filters, #view > .entrymain > .entryhead, #view > .entrymain > .df-card, #view > .entrymain > .df-footlinks';
-  let revealObserver = null;
-  let refreshQueued = false;
-  function refreshScrollReveals(){
-    refreshQueued = false;
-    const nodes = document.querySelectorAll(revealSelector);
-    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      nodes.forEach(node => node.classList.add('is-visible'));
+  let observer=null, queued=false;
+  function refresh(){
+    queued=false;
+    const nodes=document.querySelectorAll(revealSelector);
+    if(!('IntersectionObserver' in window)||window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      nodes.forEach(node=>node.classList.add('is-visible'));
       return;
     }
-    if (!revealObserver) {
-      revealObserver = new IntersectionObserver((entries, observer) => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            observer.unobserve(entry.target);
-          }
+    if(!observer){
+      observer=new IntersectionObserver(entries=>{
+        entries.forEach(entry=>{
+          entry.target.classList.toggle('is-visible',entry.isIntersecting);
         });
-      }, {root:null,rootMargin:'0px 0px -7% 0px',threshold:0.08});
+      },{root:null,rootMargin:'0px 0px -5% 0px',threshold:0.06});
     }
-    nodes.forEach((node, index) => {
-      if (node.classList.contains('scroll-reveal')) return;
-      node.classList.add('scroll-reveal');
-      node.style.setProperty('--reveal-delay', Math.min(index % 4, 3) * 65 + 'ms');
-      revealObserver.observe(node);
+    nodes.forEach((node,index)=>{
+      if(!node.classList.contains('scroll-reveal')){
+        node.classList.add('scroll-reveal');
+        node.style.setProperty('--reveal-delay',Math.min(index%3,2)*45+'ms');
+      }
+      observer.observe(node);
     });
   }
-  function queueRefresh(){
-    if (refreshQueued) return;
-    refreshQueued = true;
-    requestAnimationFrame(refreshScrollReveals);
+  function queue(){
+    if(queued)return;
+    queued=true;
+    requestAnimationFrame(refresh);
   }
-  const view = document.getElementById('view');
-  if (view && 'MutationObserver' in window) {
-    new MutationObserver(queueRefresh).observe(view,{childList:true,subtree:true});
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',queueRefresh,{once:true});
-  else queueRefresh();
+  const view=document.getElementById('view');
+  if(view&&'MutationObserver' in window)new MutationObserver(queue).observe(view,{childList:true,subtree:true});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',queue,{once:true});
+  else queue();
 })();
 
 render();
