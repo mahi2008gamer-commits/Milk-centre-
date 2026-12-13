@@ -150,37 +150,28 @@ body{background:#f3f6fb;color:#172033}
 </div>
 
 <script src="/features.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
-const KEY='milkcentre-v1';
 const SUPABASE_URL='https://dyyfroxpeirrvzdovnih.supabase.co';
 const SUPABASE_KEY='sb_publishable_u0yCGOcG1tSi14IFmwaYww_jnHxZ2c6';
 const cloudClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY);
 let cloudUser=null,cloudReady=false,cloudTimer=null,authMode='signin',cloudBusy=false;
 const seed={name:'Ramanjaneyulu Milk Centre',rates:{Buffalo:70,Cow:62},customers:[],entries:[],payments:[]};
-let db=load(),tab='dashboard',selectedCustomer='',qty=1,milk='Buffalo',shift='Morning',paidStatus=true,payMode='Cash',amountPaid='';let filter='All Customers',query='',customerOpen=false,customerSearch='',whatsappOn=false;
-function load(){
-  const fresh=()=>JSON.parse(JSON.stringify(seed));
-  try{
-    let saved=localStorage.getItem(KEY),data=saved?JSON.parse(saved):fresh();
-    if(!data||typeof data!=='object'||Array.isArray(data))data=fresh();
-    data.name=data.name||'Ramanjaneyulu Milk Centre';
-    data.rates=data.rates&&typeof data.rates==='object'?data.rates:{...seed.rates};
-    if(!Number(data.rates.Buffalo))data.rates.Buffalo=seed.rates.Buffalo;
-    if(!Number(data.rates.Cow))data.rates.Cow=seed.rates.Cow;
-    data.customers=Array.isArray(data.customers)?data.customers:fresh().customers;
-    data.entries=Array.isArray(data.entries)?data.entries:[];
-    data.payments=Array.isArray(data.payments)?data.payments:[];
-    const demo=[['MC-024','K. Srinivasa Rao'],['MC-008','M. Lakshmi'],['MC-015','Ramesh Kumar'],['MC-031','S. Anitha'],['MC-044','Venkata Ramana']];
-    const demoIds=data.customers.filter(c=>demo.some(([id,name])=>c.id===id&&c.name===name)).map(c=>c.id);
-    if(demoIds.length){data.customers=data.customers.filter(c=>!demoIds.includes(c.id));data.entries=data.entries.filter(e=>!demoIds.includes(e.customerId));data.payments=data.payments.filter(p=>!demoIds.includes(p.customerId));}
-    data.customers.forEach(c=>{c.id=String(c.id||'');c.name=String(c.name||'');c.phone=String(c.phone||'');if(!['Buffalo','Cow'].includes(c.milk))c.milk='Buffalo';c.qty=Number(c.qty)||1;if(!c.tag)c.tag='Regular';});
-    data.entries.forEach((e,i)=>{e.id=String(e.id||('E'+i));e.customerId=String(e.customerId||'');e.qty=Number(e.qty)||0;e.rate=Number(e.rate)||Number(data.rates[e.milk])||0;e.bill=Number.isFinite(Number(e.bill))?Number(e.bill):e.qty*e.rate;e.paid=Number(e.paid)||0;e.advance=Number(e.advance)||Math.max(0,e.paid-e.bill);e.milk=e.milk==='Cow'?'Cow':'Buffalo';e.status=e.status==='Paid'?'Paid':'Unpaid';e.createdAt=e.createdAt||new Date().toISOString();e.date=e.date||dateKey(new Date(e.createdAt));e.shift=e.shift==='Evening'?'Evening':'Morning';});
-    data.payments.forEach((p,i)=>{p.id=String(p.id||('P'+i));p.customerId=String(p.customerId||'');p.amount=Number(p.amount)||0;p.createdAt=p.createdAt||new Date().toISOString();p.date=p.date||dateKey(new Date(p.createdAt));p.mode=p.mode||'Cash';});
-    return data;
-  }catch(e){console.error('Saved data could not be read; starting with sample data.',e);return fresh()}
+function freshData(){return JSON.parse(JSON.stringify(seed))}
+function normalizeData(input){
+ const data=input&&typeof input==='object'&&!Array.isArray(input)?input:freshData();
+ data.name=data.name||'Ramanjaneyulu Milk Centre';
+ data.rates=data.rates&&typeof data.rates==='object'?data.rates:{...seed.rates};
+ if(!Number(data.rates.Buffalo))data.rates.Buffalo=seed.rates.Buffalo;
+ if(!Number(data.rates.Cow))data.rates.Cow=seed.rates.Cow;
+ data.customers=Array.isArray(data.customers)?data.customers:[];
+ data.entries=Array.isArray(data.entries)?data.entries:[];
+ data.payments=Array.isArray(data.payments)?data.payments:[];
+ data.customers.forEach(c=>{c.id=String(c.id||'');c.name=String(c.name||'');c.phone=String(c.phone||'');if(!['Buffalo','Cow'].includes(c.milk))c.milk='Buffalo';c.qty=Number(c.qty)||1;if(!c.tag)c.tag='Regular';});
+ data.entries.forEach((e,i)=>{e.id=String(e.id||('E'+i));e.customerId=String(e.customerId||'');e.qty=Number(e.qty)||0;e.rate=Number(e.rate)||Number(data.rates[e.milk])||0;e.bill=Number.isFinite(Number(e.bill))?Number(e.bill):e.qty*e.rate;e.paid=Number(e.paid)||0;e.advance=Number(e.advance)||Math.max(0,e.paid-e.bill);e.milk=e.milk==='Cow'?'Cow':'Buffalo';e.status=e.status==='Paid'?'Paid':'Unpaid';e.date=e.date||dateKey();e.createdAt=e.createdAt||new Date().toISOString();e.shift=e.shift==='Evening'?'Evening':'Morning';});
+ data.payments.forEach((p,i)=>{p.id=String(p.id||('P'+i));p.customerId=String(p.customerId||'');p.amount=Number(p.amount)||0;p.createdAt=p.createdAt||new Date().toISOString();p.date=p.date||dateKey(new Date(p.createdAt));p.mode=p.mode||'Cash';});
+ return data;
 }
-if(db.name==='Sri Lakshmi Milk Centre')db.name='Ramanjaneyulu Milk Centre';
+let db=freshData(),tab='dashboard',selectedCustomer='',qty=1,milk='Buffalo',shift='Morning',paidStatus=true,payMode='Cash',amountPaid='';let filter='All Customers',query='',customerOpen=false,customerSearch='',whatsappOn=false;
 function save(){
- localStorage.setItem(KEY,JSON.stringify(db));
  if(cloudReady&&cloudUser)queueCloudSave();
 }
 function queueCloudSave(){
@@ -192,7 +183,7 @@ function queueCloudSave(){
    const {error}=await cloudClient.from('milk_centre_data').upsert({user_id:cloudUser.id,data:db,updated_at:new Date().toISOString()},{onConflict:'user_id'});
    if(error)throw error;
    setCloudMessage('All changes saved securely.');
-  }catch(error){console.error('Cloud save failed:',error);setCloudMessage('Cloud save failed. Your changes remain on this device; check your connection and try again.');}
+  }catch(error){console.error('Cloud save failed:',error);setCloudMessage('Cloud save failed. Check your internet connection and try again.');}
   finally{cloudBusy=false;}
  },650);
 }
@@ -239,22 +230,22 @@ async function submitAuth(event){
 async function loadCloudForUser(user){
  if(!user||cloudUser?.id===user.id&&cloudReady)return;
  cloudReady=false;cloudUser=user;
- setCloudMessage('Loading your saved milk centre data…');
+ setCloudMessage('Loading your account data from the cloud…');
  try{
   const {data,error}=await cloudClient.from('milk_centre_data').select('data').eq('user_id',user.id).maybeSingle();
   if(error)throw error;
   if(data?.data&&typeof data.data==='object'){
-   localStorage.setItem('milkcentre-local-backup-before-cloud',localStorage.getItem(KEY)||'');
-   localStorage.setItem(KEY,JSON.stringify(data.data));db=load();
+   db=normalizeData(data.data);
   }else{
-   // First sign-in: safely migrate this browser's existing local data to the cloud.
+   // A new email account starts with a completely empty data set.
+   db=freshData();
    const {error:saveError}=await cloudClient.from('milk_centre_data').upsert({user_id:user.id,data:db,updated_at:new Date().toISOString()},{onConflict:'user_id'});
    if(saveError)throw saveError;
   }
   cloudReady=true;
   document.getElementById('authGate').style.display='none';
   render();
-  setCloudMessage('Connected. Your data is saved to Supabase.');
+  setCloudMessage('Connected. This account saves its own data to the cloud.');
  }catch(error){
   console.error('Cloud initialization failed:',error);
   cloudUser=null;cloudReady=false;
