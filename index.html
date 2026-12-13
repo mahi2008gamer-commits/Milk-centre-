@@ -129,12 +129,12 @@ body{background:#f3f6fb;color:#172033}
 }
 </style></head>
 <body><div class="app">
-<header class="top"><div class="brand"><button class="menu-btn" aria-label="Open menu" onclick="toggleDrawer()">☰</button><div class="logo">💧</div><div><h1 id="centreName">Ramanjaneyulu Milk Centre</h1><div class="sub">DairyFlow • Admin portal</div></div></div><div class="top-actions"><button class="iconbtn" onclick="showSearch()" aria-label="Search">⌕</button><button class="iconbtn" onclick="toast('You are all caught up')" aria-label="Notifications">♧</button><button class="iconbtn" onclick="signOutCloud()" aria-label="Sign out" title="Sign out">⇥</button></div></header>
+<header class="top"><div class="brand"><button class="menu-btn" aria-label="Open menu" onclick="toggleDrawer()">☰</button><div class="logo">💧</div><div><h1 id="centreName">Ramanjaneyulu Milk Centre</h1><div class="sub">DairyFlow • Admin portal</div></div></div><div class="top-actions"><button class="iconbtn" onclick="showSearch()" aria-label="Search">⌕</button><button class="iconbtn" onclick="toast('You are all caught up')" aria-label="Notifications">♧</button><button class="iconbtn" onclick="signOutCloud()" aria-label="Logout" title="Logout">⇥</button></div></header>
 <div class="browserbar"><span class="lock">▣</span><span class="url">app.dairyflow.in/quick-entry</span><span>↻</span></div>
 <main class="main" id="view"></main>
 <nav class="nav"><div class="navinner" style="grid-template-columns:repeat(6,1fr)">
 <button data-tab="dashboard" onclick="go('dashboard')"><span>⌂</span>Dashboard</button><button data-tab="entry" onclick="go('entry')"><span>ϟ</span>Quick Entry</button><button data-tab="ledger" onclick="go('ledger')"><span>▤</span>Ledger</button><button data-tab="payments" onclick="go('payments')"><span>▣</span>Payments</button><button data-tab="reports" onclick="go('reports')"><span>▥</span>Reports</button><button data-tab="settings" onclick="go('settings')"><span>⚙</span>Settings</button>
-</div></nav></div><div class="df-drawerback" id="dfDrawer" onclick="if(event.target===this)toggleDrawer()"><aside class="df-drawer"><h3>💧 DairyFlow</h3><button onclick="toggleDrawer();go('dashboard')">⌂ &nbsp; Dashboard</button><button onclick="toggleDrawer();go('entry')">＋ &nbsp; Quick Milk Entry</button><button onclick="toggleDrawer();go('ledger')">▤ &nbsp; Customer Ledger</button><button onclick="toggleDrawer();go('payments')">▣ &nbsp; Payments & Rates</button><button onclick="toggleDrawer();go('reports')">▥ &nbsp; Reports</button><button onclick="toggleDrawer();go('settings')">⚙ &nbsp; Settings</button></aside></div><div id="modalRoot"></div><div id="toastRoot"></div>
+</div></nav></div><div class="df-drawerback" id="dfDrawer" onclick="if(event.target===this)toggleDrawer()"><aside class="df-drawer"><h3>💧 DairyFlow</h3><button onclick="toggleDrawer();go('dashboard')">⌂ &nbsp; Dashboard</button><button onclick="toggleDrawer();go('entry')">＋ &nbsp; Quick Milk Entry</button><button onclick="toggleDrawer();go('ledger')">▤ &nbsp; Customer Ledger</button><button onclick="toggleDrawer();go('payments')">▣ &nbsp; Payments & Rates</button><button onclick="toggleDrawer();go('reports')">▥ &nbsp; Reports</button><button onclick="toggleDrawer();go('settings')">⚙ &nbsp; Settings</button><div style="height:1px;background:#e2e8f0;margin:10px 4px"></div><button onclick="toggleDrawer();signOutCloud()" style="color:#dc2626;font-weight:800">⇥ &nbsp; Logout</button></aside></div><div id="modalRoot"></div><div id="toastRoot"></div>
 <div id="authGate" style="position:fixed;inset:0;z-index:100;background:#f3f6fb;display:grid;place-items:center;padding:18px">
  <form id="authForm" onsubmit="submitAuth(event)" style="width:min(430px,100%);background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:24px;box-shadow:0 18px 55px #0f172a18">
   <div style="font-size:30px;margin-bottom:10px">💧</div><h2 style="margin:0 0 6px;color:#0f172a">Ramanjaneyulu Milk Centre</h2>
@@ -145,7 +145,7 @@ body{background:#f3f6fb;color:#172033}
   <div style="display:flex;align-items:center;gap:10px;margin:17px 0;color:#94a3b8;font-size:11px"><span style="height:1px;background:#e2e8f0;flex:1"></span>OR CONTINUE WITH<span style="height:1px;background:#e2e8f0;flex:1"></span></div>
   <button id="googleSignIn" type="button" onclick="signInWithGoogle()" style="width:100%;display:flex;align-items:center;justify-content:center;gap:11px;background:#fff;border:1px solid #cbd5e1;border-radius:11px;padding:12px;color:#334155;font-size:13px;font-weight:700"><span style="font-size:18px;font-weight:800;color:#4285F4">G</span> Continue with Google</button>
   <button id="authMode" type="button" onclick="toggleAuthMode()" style="width:100%;border:0;background:transparent;color:#2563eb;padding:13px 5px;font-size:12px;font-weight:700">New account? Create account</button>
-  <p id="authMessage" role="status" style="font-size:12px;line-height:1.5;color:#64748b;margin:4px 0 0"></p>
+  <p id="authMessage" role="alert" aria-live="polite" style="font-size:12px;line-height:1.5;color:#64748b;margin:4px 0 0"></p>
  </form>
 </div>
 
@@ -189,7 +189,7 @@ function queueCloudSave(){
 }
 function setCloudMessage(message){
  const el=document.getElementById('authMessage');
- if(el)el.textContent=message;
+ if(el){el.textContent=message;el.style.color=/incorrect|failed|could not|error|verify|already has/i.test(message)?'#dc2626':'#64748b';}
 }
 function toggleAuthMode(){
  authMode=authMode==='signin'?'signup':'signin';
@@ -224,7 +224,23 @@ async function submitAuth(event){
   if(result.error)throw result.error;
   if(authMode==='signup'&&!result.data.session)setCloudMessage('Account created. Check your email for the confirmation link, then sign in here.');
   else if(result.data.session)await loadCloudForUser(result.data.session.user);
- }catch(error){setCloudMessage(error.message||'Authentication failed. Please try again.');}
+ }catch(error){
+  const raw=String(error?.message||'');
+  const lower=raw.toLowerCase();
+  let message='Login failed. Please check your details and try again.';
+  if(authMode==='signin'&&(lower.includes('invalid login credentials')||lower.includes('invalid email or password')||lower.includes('wrong password'))){
+   message='Incorrect email or password. Please check and try again.';
+  }else if(authMode==='signin'&&lower.includes('email not confirmed')){
+   message='Please verify your email address using the confirmation link, then sign in.';
+  }else if(authMode==='signup'&&(lower.includes('already registered')||lower.includes('user already registered'))){
+   message='This email already has an account. Please sign in instead.';
+  }else if(raw){
+   message=raw;
+  }
+  setCloudMessage(message);
+  const msg=document.getElementById('authMessage');
+  if(msg)msg.style.color='#dc2626';
+ }
  finally{button.disabled=false;}
 }
 async function loadCloudForUser(user){
