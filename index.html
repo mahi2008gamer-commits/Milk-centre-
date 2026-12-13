@@ -39,11 +39,11 @@ function load(){
     if(!Number(data.rates.Buffalo))data.rates.Buffalo=seed.rates.Buffalo;
     if(!Number(data.rates.Cow))data.rates.Cow=seed.rates.Cow;
     data.customers=Array.isArray(data.customers)?data.customers:fresh().customers;
+    data.entries=Array.isArray(data.entries)?data.entries:[];
+    data.payments=Array.isArray(data.payments)?data.payments:[];
     const demo=[['MC-024','K. Srinivasa Rao'],['MC-008','M. Lakshmi'],['MC-015','Ramesh Kumar'],['MC-031','S. Anitha'],['MC-044','Venkata Ramana']];
     const demoIds=data.customers.filter(c=>demo.some(([id,name])=>c.id===id&&c.name===name)).map(c=>c.id);
     if(demoIds.length){data.customers=data.customers.filter(c=>!demoIds.includes(c.id));data.entries=data.entries.filter(e=>!demoIds.includes(e.customerId));data.payments=data.payments.filter(p=>!demoIds.includes(p.customerId));}
-    data.entries=Array.isArray(data.entries)?data.entries:[];
-    data.payments=Array.isArray(data.payments)?data.payments:[];
     data.customers.forEach(c=>{if(!c.milk)c.milk='Buffalo';if(!Number(c.qty))c.qty=1;if(!c.tag)c.tag='Regular';});
     return data;
   }catch(e){console.error('Saved data could not be read; starting with sample data.',e);return fresh()}
