@@ -129,14 +129,30 @@ body{background:#f3f6fb;color:#172033}
 }
 </style></head>
 <body><div class="app">
-<header class="top"><div class="brand"><button class="menu-btn" aria-label="Open menu" onclick="toggleDrawer()">☰</button><div class="logo">💧</div><div><h1 id="centreName">Ramanjaneyulu Milk Centre</h1><div class="sub">DairyFlow • Admin portal</div></div></div><div class="top-actions"><button class="iconbtn" onclick="showSearch()" aria-label="Search">⌕</button><button class="iconbtn" onclick="toast('You are all caught up')" aria-label="Notifications">♧</button><span style="align-self:center;color:#e2e8f0;font-size:11px;font-weight:700">Admin</span></div></header>
+<header class="top"><div class="brand"><button class="menu-btn" aria-label="Open menu" onclick="toggleDrawer()">☰</button><div class="logo">💧</div><div><h1 id="centreName">Ramanjaneyulu Milk Centre</h1><div class="sub">DairyFlow • Admin portal</div></div></div><div class="top-actions"><button class="iconbtn" onclick="showSearch()" aria-label="Search">⌕</button><button class="iconbtn" onclick="toast('You are all caught up')" aria-label="Notifications">♧</button><button class="iconbtn" onclick="signOutCloud()" aria-label="Sign out" title="Sign out">⇥</button></div></header>
 <div class="browserbar"><span class="lock">▣</span><span class="url">app.dairyflow.in/quick-entry</span><span>↻</span></div>
 <main class="main" id="view"></main>
 <nav class="nav"><div class="navinner" style="grid-template-columns:repeat(6,1fr)">
 <button data-tab="dashboard" onclick="go('dashboard')"><span>⌂</span>Dashboard</button><button data-tab="entry" onclick="go('entry')"><span>ϟ</span>Quick Entry</button><button data-tab="ledger" onclick="go('ledger')"><span>▤</span>Ledger</button><button data-tab="payments" onclick="go('payments')"><span>▣</span>Payments</button><button data-tab="reports" onclick="go('reports')"><span>▥</span>Reports</button><button data-tab="settings" onclick="go('settings')"><span>⚙</span>Settings</button>
 </div></nav></div><div class="df-drawerback" id="dfDrawer" onclick="if(event.target===this)toggleDrawer()"><aside class="df-drawer"><h3>💧 DairyFlow</h3><button onclick="toggleDrawer();go('dashboard')">⌂ &nbsp; Dashboard</button><button onclick="toggleDrawer();go('entry')">＋ &nbsp; Quick Milk Entry</button><button onclick="toggleDrawer();go('ledger')">▤ &nbsp; Customer Ledger</button><button onclick="toggleDrawer();go('payments')">▣ &nbsp; Payments & Rates</button><button onclick="toggleDrawer();go('reports')">▥ &nbsp; Reports</button><button onclick="toggleDrawer();go('settings')">⚙ &nbsp; Settings</button></aside></div><div id="modalRoot"></div><div id="toastRoot"></div>
-<script src="/features.js"></script><script>
+<div id="authGate" style="position:fixed;inset:0;z-index:100;background:#f3f6fb;display:grid;place-items:center;padding:18px">
+ <form id="authForm" onsubmit="submitAuth(event)" style="width:min(430px,100%);background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:24px;box-shadow:0 18px 55px #0f172a18">
+  <div style="font-size:30px;margin-bottom:10px">💧</div><h2 style="margin:0 0 6px;color:#0f172a">Ramanjaneyulu Milk Centre</h2>
+  <p style="margin:0 0 20px;color:#64748b;font-size:13px;line-height:1.5">Sign in to securely access your milk centre data from your devices.</p>
+  <label style="display:block;font-size:12px;font-weight:700;margin:12px 0 6px">Email</label><input id="authEmail" type="email" autocomplete="email" required style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:11px">
+  <label style="display:block;font-size:12px;font-weight:700;margin:12px 0 6px">Password</label><input id="authPassword" type="password" autocomplete="current-password" minlength="8" required style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:11px">
+  <button id="authSubmit" class="btn" type="submit" style="width:100%;margin-top:17px">Sign in</button>
+  <button id="authMode" type="button" onclick="toggleAuthMode()" style="width:100%;border:0;background:transparent;color:#2563eb;padding:13px 5px;font-size:12px;font-weight:700">New account? Create account</button>
+  <p id="authMessage" role="status" style="font-size:12px;line-height:1.5;color:#64748b;margin:4px 0 0"></p>
+ </form>
+</div>
+
+<script src="/features.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 const KEY='milkcentre-v1';
+const SUPABASE_URL='https://dyyfroxpeirrvzdovnih.supabase.co';
+const SUPABASE_KEY='sb_publishable_u0yCGOcG1tSi14IFmwaYww_jnHxZ2c6';
+const cloudClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY);
+let cloudUser=null,cloudReady=false,cloudTimer=null,authMode='signin',cloudBusy=false;
 const seed={name:'Ramanjaneyulu Milk Centre',rates:{Buffalo:70,Cow:62},customers:[],entries:[],payments:[]};
 let db=load(),tab='dashboard',selectedCustomer='',qty=1,milk='Buffalo',shift='Morning',paidStatus=true,payMode='Cash',amountPaid='';let filter='All Customers',query='',customerOpen=false,customerSearch='',whatsappOn=false;
 function load(){
@@ -161,7 +177,81 @@ function load(){
   }catch(e){console.error('Saved data could not be read; starting with sample data.',e);return fresh()}
 }
 if(db.name==='Sri Lakshmi Milk Centre')db.name='Ramanjaneyulu Milk Centre';
-function save(){localStorage.setItem(KEY,JSON.stringify(db))}
+function save(){
+ localStorage.setItem(KEY,JSON.stringify(db));
+ if(cloudReady&&cloudUser)queueCloudSave();
+}
+function queueCloudSave(){
+ clearTimeout(cloudTimer);
+ cloudTimer=setTimeout(async()=>{
+  if(!cloudReady||!cloudUser||cloudBusy)return;
+  cloudBusy=true;
+  try{
+   const {error}=await cloudClient.from('milk_centre_data').upsert({user_id:cloudUser.id,data:db,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+   if(error)throw error;
+   setCloudMessage('All changes saved securely.');
+  }catch(error){console.error('Cloud save failed:',error);setCloudMessage('Cloud save failed. Your changes remain on this device; check your connection and try again.');}
+  finally{cloudBusy=false;}
+ },650);
+}
+function setCloudMessage(message){
+ const el=document.getElementById('authMessage');
+ if(el)el.textContent=message;
+}
+function toggleAuthMode(){
+ authMode=authMode==='signin'?'signup':'signin';
+ document.getElementById('authSubmit').textContent=authMode==='signin'?'Sign in':'Create account';
+ document.getElementById('authMode').textContent=authMode==='signin'?'New account? Create account':'Already registered? Sign in';
+ document.getElementById('authPassword').autocomplete=authMode==='signin'?'current-password':'new-password';
+ setCloudMessage(authMode==='signup'?'Use an email address you can access. You may need to confirm it before signing in.':'');
+}
+async function submitAuth(event){
+ event.preventDefault();
+ if(!cloudClient){setCloudMessage('Secure connection could not load. Reload the page and try again.');return;}
+ const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;
+ const button=document.getElementById('authSubmit');button.disabled=true;
+ setCloudMessage(authMode==='signin'?'Signing in…':'Creating your account…');
+ try{
+  const result=authMode==='signin'?await cloudClient.auth.signInWithPassword({email,password}):await cloudClient.auth.signUp({email,password});
+  if(result.error)throw result.error;
+  if(authMode==='signup'&&!result.data.session)setCloudMessage('Account created. Check your email for the confirmation link, then sign in here.');
+  else if(result.data.session)await loadCloudForUser(result.data.session.user);
+ }catch(error){setCloudMessage(error.message||'Authentication failed. Please try again.');}
+ finally{button.disabled=false;}
+}
+async function loadCloudForUser(user){
+ if(!user||cloudUser?.id===user.id&&cloudReady)return;
+ cloudReady=false;cloudUser=user;
+ setCloudMessage('Loading your saved milk centre data…');
+ try{
+  const {data,error}=await cloudClient.from('milk_centre_data').select('data').eq('user_id',user.id).maybeSingle();
+  if(error)throw error;
+  if(data?.data&&typeof data.data==='object'){
+   localStorage.setItem('milkcentre-local-backup-before-cloud',localStorage.getItem(KEY)||'');
+   localStorage.setItem(KEY,JSON.stringify(data.data));db=load();
+  }else{
+   // First sign-in: safely migrate this browser's existing local data to the cloud.
+   const {error:saveError}=await cloudClient.from('milk_centre_data').upsert({user_id:user.id,data:db,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+   if(saveError)throw saveError;
+  }
+  cloudReady=true;
+  document.getElementById('authGate').style.display='none';
+  render();
+  setCloudMessage('Connected. Your data is saved to Supabase.');
+ }catch(error){
+  console.error('Cloud initialization failed:',error);
+  cloudUser=null;cloudReady=false;
+  setCloudMessage('Could not load cloud data: '+(error.message||'Please retry.'));
+ }
+}
+async function signOutCloud(){
+ if(!cloudClient)return;
+ const {error}=await cloudClient.auth.signOut();
+ if(error){toast('Could not sign out');return;}
+ cloudUser=null;cloudReady=false;
+ document.getElementById('authGate').style.display='grid';
+ setCloudMessage('Signed out.');
+}
 function money(n){return '₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function dateKey(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function stamp(d=new Date()){return d.toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}
@@ -272,5 +362,12 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
   else queue();
 })();
 
+if(!cloudClient){setCloudMessage('Could not load secure sign-in. Check your internet connection and reload.');}
+else{
+ cloudClient.auth.onAuthStateChange((event,session)=>{
+  if(event==='SIGNED_OUT'){cloudUser=null;cloudReady=false;document.getElementById('authGate').style.display='grid';}
+  else if(session&&(event==='INITIAL_SESSION'||event==='SIGNED_IN'))loadCloudForUser(session.user);
+ });
+}
 render();
 </script></body></html>
