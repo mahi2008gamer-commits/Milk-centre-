@@ -12,8 +12,8 @@
 <body><div class="app">
 <header class="top"><div class="brand"><div class="logo">RM</div><div><h1 id="centreName">Ramanjaneyulu Milk Centre</h1><div class="sub">Admin Dashboard • <span id="clock"></span> <span class="live">● Live</span></div></div></div><div class="top-actions"><button class="iconbtn" onclick="showSearch()">⌕</button><button class="iconbtn" onclick="toast('You are all caught up')">♧</button></div></header>
 <main class="main" id="view"></main>
-<nav class="nav"><div class="navinner">
-<button data-tab="dashboard" onclick="go('dashboard')"><span>⌂</span>Dashboard</button><button data-tab="entry" onclick="go('entry')"><span>ϟ</span>Quick Entry</button><button data-tab="ledger" onclick="go('ledger')"><span>▤</span>Ledger</button><button data-tab="payments" onclick="go('payments')"><span>▣</span>Payments</button>
+<nav class="nav"><div class="navinner" style="grid-template-columns:repeat(6,1fr)">
+<button data-tab="dashboard" onclick="go('dashboard')"><span>⌂</span>Dashboard</button><button data-tab="entry" onclick="go('entry')"><span>ϟ</span>Quick Entry</button><button data-tab="ledger" onclick="go('ledger')"><span>▤</span>Ledger</button><button data-tab="payments" onclick="go('payments')"><span>▣</span>Payments</button><button data-tab="reports" onclick="go('reports')"><span>▥</span>Reports</button><button data-tab="settings" onclick="go('settings')"><span>⚙</span>Settings</button>
 </div></nav></div><div id="modalRoot"></div><div id="toastRoot"></div>
 <script>
 const KEY='milkcentre-v1';
@@ -29,7 +29,7 @@ function load(){
   try{
     let saved=localStorage.getItem(KEY),data=saved?JSON.parse(saved):fresh();
     if(!data||typeof data!=='object'||Array.isArray(data))data=fresh();
-    data.name='Ramanjaneyulu Milk Centre';
+    data.name=data.name||'Ramanjaneyulu Milk Centre';
     data.rates=data.rates&&typeof data.rates==='object'?data.rates:{...seed.rates};
     if(!Number(data.rates.Buffalo))data.rates.Buffalo=seed.rates.Buffalo;
     if(!Number(data.rates.Cow))data.rates.Cow=seed.rates.Cow;
@@ -51,7 +51,7 @@ function totals(list){return list.reduce((a,e)=>({litres:a.litres+e.qty,bill:a.b
 function toast(s){let el=document.getElementById('toastRoot');el.innerHTML='<div class="toast">'+s+'</div>';setTimeout(()=>el.innerHTML='',2400)}
 function go(t){tab=t;render()}
 function showSearch(){go('ledger');setTimeout(()=>document.getElementById('ledgerSearch')?.focus(),50)}
-function render(){try{document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.getElementById('centreName').textContent=db.name;document.getElementById('clock').textContent=stamp();({dashboard,entry,ledger,payments}[tab]||dashboard)()}catch(err){console.error('Milk Centre render error:',err);document.getElementById('view').innerHTML='<section class="panel"><h2>Unable to load this screen</h2><p class="muted">Please reload the website. If this continues, send the error screenshot to support.</p><button class="btn" onclick="location.reload()">Reload App</button></section>'}}
+function render(){try{document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.getElementById('centreName').textContent=db.name;document.getElementById('clock').textContent=stamp();({dashboard,entry,ledger,payments,reports,settings}[tab]||dashboard)()}catch(err){console.error('Milk Centre render error:',err);document.getElementById('view').innerHTML='<section class="panel"><h2>Unable to load this screen</h2><p class="muted">Please reload the website. If this continues, send the error screenshot to support.</p><button class="btn" onclick="location.reload()">Reload App</button></section>'}}
 function dashboard(){let today=db.entries.filter(e=>e.date===dateKey()),month=new Date().getMonth(),year=new Date().getFullYear(),monthly=db.entries.filter(e=>{let d=new Date(e.createdAt);return d.getMonth()===month&&d.getFullYear()===year}),t=totals(monthly),todayLit=today.reduce((s,e)=>s+e.qty,0),pending=db.customers.reduce((s,c)=>s+Math.max(0,-balance(c.id)),0);
 document.getElementById('view').innerHTML='<div class="pagehead"><div><h2>Admin Dashboard</h2><div class="sub">Your milk centre at a glance</div></div><button class="btn" onclick="go(\'entry\')">＋ New Entry</button></div><div class="grid"><div class="kpi blue"><div class="label">🥛 Today’s Milk</div><strong>'+todayLit.toFixed(1)+' L</strong><small>Delivered today</small></div><div class="kpi purple"><div class="label">💵 Monthly Bill</div><strong>'+money(t.bill)+'</strong><small>'+new Date().toLocaleString('en-IN',{month:'long',year:'numeric'})+'</small></div><div class="kpi green"><div class="label">👛 Collected / Paid</div><strong>'+money(t.paid)+'</strong><small>Recorded receipts</small></div><div class="kpi red"><div class="label">⚠ Pending Balance</div><strong>'+money(pending)+'</strong><small>Across customers</small></div></div><section class="section"><h3 class="section-title">Shift & Live Milk Rates</h3><div class="rates"><div class="panel"><div class="ratebox"><div><div class="muted">☀️ Morning　 🌙 Evening</div><b>Delivery shifts</b></div><span class="chip neutral">2 shifts</span></div></div><div class="panel"><div class="ratebox"><div><div class="muted">🐃 Buffalo　 🐄 Cow</div><b class="rate">₹'+db.rates.Buffalo+'/L　 ₹'+db.rates.Cow+'/L</b></div><button class="btn outline small" onclick="go(\'payments\')">Edit Rates</button></div></div></div></section><section class="section"><div class="pagehead"><h3 class="section-title">Recent Deliveries (Today)</h3><button class="btn outline small" onclick="go('ledger')">View Ledger</button></div><div class="panel list">'+(today.length?today.slice().reverse().map(entryRow).join(''):'<div class="empty">No deliveries recorded today. Add your first entry.</div>')+'</div></section>'}
 function entryRow(e){let c=cust(e.customerId)||{name:'Unknown',id:e.customerId};return '<div class="rowitem"><div class="person"><div class="avatar">🥛</div><div><b>'+esc(c.name)+' ('+c.id+')</b><small>'+e.milk+' Milk • '+e.qty.toFixed(1)+' L • '+new Date(e.createdAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+'</small><small>'+money(e.bill)+' • <span class="chip '+(e.status==='Paid'?'paid':'unpaid')+'">'+e.status+'</span> '+(e.advance>0?'<span class="chip advance">+'+money(e.advance)+' Advance</span>':'')+'</small></div></div><button class="btn outline small" onclick="editEntry(\''+e.id+'\')">Edit ✎</button></div>'}
@@ -82,4 +82,4 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&
 setInterval(()=>{document.getElementById('clock').textContent=stamp()},15000);
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(err=>console.warn('Offline cache unavailable:',err)));
 render();
-</script></body></html>
+</script><script src="/features.js"></script></body></html>
