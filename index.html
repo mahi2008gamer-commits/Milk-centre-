@@ -142,6 +142,8 @@ body{background:#f3f6fb;color:#172033}
   <label style="display:block;font-size:12px;font-weight:700;margin:12px 0 6px">Email</label><input id="authEmail" type="email" autocomplete="email" required style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:11px">
   <label style="display:block;font-size:12px;font-weight:700;margin:12px 0 6px">Password</label><input id="authPassword" type="password" autocomplete="current-password" minlength="8" required style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:11px">
   <button id="authSubmit" class="btn" type="submit" style="width:100%;margin-top:17px">Sign in</button>
+  <div style="display:flex;align-items:center;gap:10px;margin:17px 0;color:#94a3b8;font-size:11px"><span style="height:1px;background:#e2e8f0;flex:1"></span>OR CONTINUE WITH<span style="height:1px;background:#e2e8f0;flex:1"></span></div>
+  <button id="googleSignIn" type="button" onclick="signInWithGoogle()" style="width:100%;display:flex;align-items:center;justify-content:center;gap:11px;background:#fff;border:1px solid #cbd5e1;border-radius:11px;padding:12px;color:#334155;font-size:13px;font-weight:700"><span style="font-size:18px;font-weight:800;color:#4285F4">G</span> Continue with Google</button>
   <button id="authMode" type="button" onclick="toggleAuthMode()" style="width:100%;border:0;background:transparent;color:#2563eb;padding:13px 5px;font-size:12px;font-weight:700">New account? Create account</button>
   <p id="authMessage" role="status" style="font-size:12px;line-height:1.5;color:#64748b;margin:4px 0 0"></p>
  </form>
@@ -204,6 +206,21 @@ function toggleAuthMode(){
  document.getElementById('authMode').textContent=authMode==='signin'?'New account? Create account':'Already registered? Sign in';
  document.getElementById('authPassword').autocomplete=authMode==='signin'?'current-password':'new-password';
  setCloudMessage(authMode==='signup'?'Use an email address you can access. You may need to confirm it before signing in.':'');
+}
+async function signInWithGoogle(){
+ if(!cloudClient){setCloudMessage('Secure connection could not load. Reload the page and try again.');return;}
+ const button=document.getElementById('googleSignIn');
+ button.disabled=true;setCloudMessage('Redirecting to Google…');
+ try{
+  const {error}=await cloudClient.auth.signInWithOAuth({
+   provider:'google',
+   options:{redirectTo:window.location.origin+window.location.pathname,queryParams:{prompt:'select_account'}}
+  });
+  if(error)throw error;
+ }catch(error){
+  setCloudMessage(error.message||'Google sign-in could not start. Please try again.');
+  button.disabled=false;
+ }
 }
 async function submitAuth(event){
  event.preventDefault();
