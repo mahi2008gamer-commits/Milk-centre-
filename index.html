@@ -142,7 +142,7 @@ body{background:#f3f6fb;color:#172033}
   <label style="display:block;font-size:12px;font-weight:700;margin:12px 0 6px">Email</label><input id="authEmail" type="email" autocomplete="email" required style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:11px">
   <label style="display:flex;align-items:center;gap:9px;margin:11px 0 3px;color:#475569;font-size:12px;font-weight:600;cursor:pointer"><input id="rememberEmail" type="checkbox" checked style="width:16px;height:16px;accent-color:#2563eb"> Remember email on this device</label><p id="savedAccountInfo" style="display:none;margin:5px 0 10px;color:#64748b;font-size:10px;line-height:1.5"></p>
   <label style="display:block;font-size:12px;font-weight:700;margin:12px 0 6px">Password</label><input id="authPassword" type="password" autocomplete="current-password" minlength="8" required style="width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:11px">
-  <button id="authSubmit" class="btn" type="submit" style="width:100%;margin-top:17px">Sign in</button>
+  <button id="authSubmit" class="btn" type="button" onclick="submitAuth()" style="width:100%;margin-top:17px">Sign in</button>
   <div style="display:flex;align-items:center;gap:10px;margin:17px 0;color:#94a3b8;font-size:11px"><span style="height:1px;background:#e2e8f0;flex:1"></span>OR CONTINUE WITH<span style="height:1px;background:#e2e8f0;flex:1"></span></div>
   <button id="googleSignIn" type="button" onclick="signInWithGoogle()" style="width:100%;display:flex;align-items:center;justify-content:center;gap:11px;background:#fff;border:1px solid #cbd5e1;border-radius:11px;padding:12px;color:#334155;font-size:13px;font-weight:700"><span style="font-size:18px;font-weight:800;color:#4285F4">G</span> Continue with Google</button>
   <button id="authMode" type="button" onclick="toggleAuthMode()" style="width:100%;border:0;background:transparent;color:#2563eb;padding:13px 5px;font-size:12px;font-weight:700">New account? Create account</button>
@@ -249,6 +249,8 @@ async function signInWithGoogle(){
 }
 async function submitAuth(event){
  if(event){event.preventDefault();event.stopPropagation();}
+ const authForm=document.getElementById('authForm');
+ if(authForm&&!authForm.reportValidity())return;
  setCloudMessage(authMode==='signin'?'Connecting to your account…':'Creating your account…');
  if(!cloudClient){setCloudMessage('Secure connection could not load. Reload the page and try again.');return;}
  const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;
@@ -433,14 +435,6 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
   else queue();
 })();
 
-const authForm=document.getElementById('authForm');
-if(authForm){
- authForm.addEventListener('submit',function(event){
-  event.preventDefault();
-  event.stopPropagation();
-  submitAuth(event);
- });
-}
 initRememberedAccount();
 if(!cloudClient){setCloudMessage('Could not load secure sign-in. Check your internet connection and reload.');}
 else{
